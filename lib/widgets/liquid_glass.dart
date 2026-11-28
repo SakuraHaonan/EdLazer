@@ -1,4 +1,9 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 
 import '../motion/ed_motion.dart';
@@ -143,6 +148,11 @@ class LiquidGlassChrome extends StatelessWidget {
 /// Flutter GPU are on, the rim refracts the backdrop. Otherwise the package
 /// paints its own [FakeGlass] fallback, which keeps the silhouette and drops
 /// the bend.
+///
+/// Fine-pointer hover paints a Kyant-style interactive highlight on the glass
+/// ([_LiquidGlassPointerGlow]): a soft radial Plus glow that springs after
+/// the cursor, matching `liquid_glass_renderer`'s [GlassGlow] look without
+/// requiring a press.
 class LiquidGlassPanel extends StatelessWidget {
   const LiquidGlassPanel({
     super.key,
@@ -166,9 +176,268 @@ class LiquidGlassPanel extends StatelessWidget {
       appearance: liquidGlassAppearance(context),
       shape: LiquidRoundedSuperellipse(borderRadius: radius),
       shadows: _glassShadows,
-      child: child,
+      child: _LiquidGlassPointerGlow(child: child),
     );
   }
+}
+
+/// Pointer-following Plus glow for [LiquidGlassPanel].
+///
+/// `liquid_glass_renderer`'s [GlassGlow] only lights up while a pointer is
+/// down. Desktop music-bar hover needs the same radial Plus lobe without a
+/// press, so this tracks [MouseRegion] and paints with [BlendMode.plus] the
+/// way Kyant's InteractiveHighlight / the package's [GlassGlowLayer] do
+/// (`radius = shortestSide × 1.5`, soft centre falloff).
+class _LiquidGlassPointerGlow extends StatefulWidget {
+  const _LiquidGlassPointerGlow({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_LiquidGlassPointerGlow> createState() =>
+      _LiquidGlassPointerGlowState();
+}
+
+class _LiquidGlassPointerGlowState extends State<_LiquidGlassPointerGlow>
+    with SingleTickerProviderStateMixin {
+  static const double _springK = 300;
+  static const double _springZeta = 0.5;
+  static const double _presenceK = 400;
+
+  late final Ticker _ticker = createTicker(_onTick);
+  Duration _lastTick = Duration.zero;
+
+  double _glowX = 0;
+  double _glowY = 0;
+  double _glowVX = 0;
+  double _glowVY = 0;
+  double _targetX = 0;
+  double _targetY = 0;
+
+  double _presence = 0;
+  double _presenceV = 0;
+  double _presenceTarget = 0;
+
+  bool _hovering = false;
+
+  bool get _settled =>
+      _presenceTarget == 0 &&
+      _presence < 0.001 &&
+      _glowVX.abs() < 0.05 &&
+      _glowVY.abs() < 0.05 &&
+      _presenceV.abs() < 0.05;
+
+  void _wake() {
+    if (!_ticker.isActive) {
+      _lastTick = Duration.zero;
+      _ticker.start();
+    }
+  }
+
+  void _onTick(Duration elapsed) {
+    final double dt = _lastTick == Duration.zero
+        ? 1 / 60
+        : (elapsed - _lastTick).inMicroseconds / 1e6;
+    _lastTick = elapsed;
+    if (dt <= 0 || dt > 0.1) return;
+
+    _stepSpring(
+      value: _glowX,
+      velocity: _glowVX,
+      target: _targetX,
+      k: _springK,
+      zeta: _springZeta,
+      dt: dt,
+      out: (double v, double vel) {
+        _glowX = v;
+        _glowVX = vel;
+      },
+    );
+    _stepSpring(
+      value: _glowY,
+      velocity: _glowVY,
+      target: _targetY,
+      k: _springK,
+      zeta: _springZeta,
+      dt: dt,
+      out: (double v, double vel) {
+        _glowY = v;
+        _glowVY = vel;
+      },
+    );
+    _stepSpring(
+      value: _presence,
+      velocity: _presenceV,
+      target: _presenceTarget,
+      k: _presenceK,
+      zeta: 1,
+      dt: dt,
+      out: (double v, double vel) {
+        _presence = v;
+        _presenceV = vel;
+      },
+    );
+
+    if (_settled) {
+      _presence = _presenceTarget;
+      _presenceV = 0;
+      _glowVX = 0;
+      _glowVY = 0;
+      _ticker.stop();
+      _lastTick = Duration.zero;
+    }
+    if (mounted) setState(() {});
+  }
+
+  static void _stepSpring({
+    required double value,
+    required double velocity,
+    required double target,
+    required double k,
+    required double zeta,
+    required double dt,
+    required void Function(double value, double velocity) out,
+  }) {
+    final double omega = math.sqrt(k);
+    final double damping = 2 * zeta * omega;
+    final double force = -k * (value - target) - damping * velocity;
+    final double nextV = velocity + force * dt;
+    out(value + nextV * dt, nextV);
+  }
+
+  void _enter(Offset local) {
+    _glowX = local.dx;
+    _glowY = local.dy;
+    _glowVX = 0;
+    _glowVY = 0;
+    _targetX = local.dx;
+    _targetY = local.dy;
+    _presenceTarget = 1;
+    _wake();
+  }
+
+  void _move(Offset local) {
+    _targetX = local.dx;
+    _targetY = local.dy;
+    _wake();
+  }
+
+  void _exit() {
+    _hovering = false;
+    _presenceTarget = 0;
+    _wake();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool animate =
+        !MediaQuery.disableAnimationsOf(context) &&
+        TickerMode.valuesOf(context).enabled;
+    final bool finePointer = switch (defaultTargetPlatform) {
+      TargetPlatform.iOS || TargetPlatform.android => false,
+      _ => true,
+    };
+    final Widget content = Stack(
+      fit: StackFit.passthrough,
+      children: <Widget>[
+        if (finePointer && _presence > 0.001)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: _PointerGlowPainter(
+                  position: Offset(_glowX, _glowY),
+                  presence: _presence.clamp(0.0, 1.0),
+                  dark: Theme.of(context).brightness == Brightness.dark,
+                ),
+              ),
+            ),
+          ),
+        widget.child,
+      ],
+    );
+    if (!finePointer) return content;
+    return MouseRegion(
+      onEnter: (PointerEnterEvent event) {
+        if (!animate) return;
+        _hovering = true;
+        _enter(event.localPosition);
+      },
+      onHover: (PointerHoverEvent event) {
+        if (!animate || !_hovering) return;
+        _move(event.localPosition);
+      },
+      onExit: (_) {
+        if (!animate) {
+          _hovering = false;
+          return;
+        }
+        _exit();
+      },
+      child: content,
+    );
+  }
+}
+
+class _PointerGlowPainter extends CustomPainter {
+  const _PointerGlowPainter({
+    required this.position,
+    required this.presence,
+    required this.dark,
+  });
+
+  final Offset position;
+  final double presence;
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty || presence <= 0) return;
+
+    final double flat = (dark ? 0.10 : 0.08) * presence;
+    final double radial = (dark ? 0.18 : 0.15) * presence;
+
+    if (flat > 0.001) {
+      canvas.drawRect(
+        Offset.zero & size,
+        Paint()
+          ..color = Color.fromRGBO(255, 255, 255, flat)
+          ..blendMode = BlendMode.plus,
+      );
+    }
+
+    final double glowRadius = size.shortestSide * 1.5;
+    if (radial <= 0.001 || glowRadius <= 0) return;
+
+    final Offset centre = Offset(
+      position.dx.clamp(0.0, size.width),
+      position.dy.clamp(0.0, size.height),
+    );
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..blendMode = BlendMode.plus
+        ..shader = RadialGradient(
+          colors: <Color>[
+            Color.fromRGBO(255, 255, 255, radial),
+            Color.fromRGBO(255, 255, 255, radial),
+            const Color.fromRGBO(255, 255, 255, 0),
+          ],
+          stops: const <double>[0, 0.5, 1],
+        ).createShader(Rect.fromCircle(center: centre, radius: glowRadius)),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PointerGlowPainter oldDelegate) =>
+      oldDelegate.position != position ||
+      oldDelegate.presence != presence ||
+      oldDelegate.dark != dark;
 }
 
 /// One destination of a [LiquidGlassNavBar].

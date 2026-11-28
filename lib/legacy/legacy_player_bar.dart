@@ -240,8 +240,9 @@ String _playModeLabel(BuildContext context, AppState state) {
   };
 }
 
-/// The clickable now-playing tile: hover washes the surface, click opens the
-/// lyrics page.
+/// The clickable now-playing tile: click opens the lyrics page. Pointer hover
+/// no longer paints a flat wash — the hosting [LiquidGlassPanel] carries the
+/// mouse-following glow instead. Focus still soft-washes for TV remotes.
 class _NowPlayingTile extends StatefulWidget {
   const _NowPlayingTile({
     required this.track,
@@ -261,7 +262,6 @@ class _NowPlayingTile extends StatefulWidget {
 }
 
 class _NowPlayingTileState extends State<_NowPlayingTile> {
-  bool _hovering = false;
   bool _focused = false;
 
   @override
@@ -269,10 +269,7 @@ class _NowPlayingTileState extends State<_NowPlayingTile> {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final Track? track = widget.track;
-    final bool highlighted = _hovering || _focused;
     return MouseRegion(
-      onEnter: (_) => setState(() => _hovering = true),
-      onExit: (_) => setState(() => _hovering = false),
       cursor: widget.onTap == null
           ? SystemMouseCursors.basic
           : SystemMouseCursors.click,
@@ -287,7 +284,7 @@ class _NowPlayingTileState extends State<_NowPlayingTile> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(14),
             child: ColoredBox(
-              color: highlighted
+              color: _focused
                   ? scheme.surfaceContainerHighest.withValues(alpha: 0.55)
                   : Colors.transparent,
               child: Padding(
