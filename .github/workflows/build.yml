@@ -236,6 +236,17 @@ jobs:
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk dist/EdLazer-Android-universal.apk
           (cd dist && sha256sum EdLazer-Android-universal.apk > EdLazer-Android-universal.apk.sha256)
+      - name: Verify both APKs use the fixed release certificate
+        run: |
+          set -euo pipefail
+          expected=$(tr -d '[:space:]' < android/release-cert.sha256 | tr '[:upper:]' '[:lower:]')
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+          apksigner=$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -1)
+          test -n "$apksigner"
+          for apk in dist/EdLazer-Android-arm64-v8a.apk dist/EdLazer-Android-universal.apk; do
+            actual=$("$apksigner" verify --print-certs "$apk" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print tolower($2); exit}')
+            test "$actual" = "$expected"
+          done
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: EdLazer-Android-arm64-v8a

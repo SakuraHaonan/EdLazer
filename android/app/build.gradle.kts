@@ -1,7 +1,17 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val releaseSigningProperties = Properties().apply {
+    val propertiesFile = rootProject.file("ci-signing.properties")
+    check(propertiesFile.isFile) {
+        "Missing android/ci-signing.properties. Release APKs must use the fixed EdLazer keystore."
+    }
+    propertiesFile.inputStream().use { load(it) }
 }
 
 android {
@@ -28,11 +38,32 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            val alias = releaseSigningProperties.getProperty("keyAlias")
+            val keyPass = releaseSigningProperties.getProperty("keyPassword")
+            val storePass = releaseSigningProperties.getProperty("storePassword")
+            val store = file(releaseSigningProperties.getProperty("storeFile"))
+            check(
+                !alias.isNullOrBlank() &&
+                    !keyPass.isNullOrBlank() &&
+                    !storePass.isNullOrBlank() &&
+                    store.isFile,
+            ) {
+                "android/ci-signing.properties must point at the fixed EdLazer release keystore."
+            }
+            keyAlias = alias
+            keyPassword = keyPass
+            storePassword = storePass
+            storeFile = store
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // This is the upgrade identity. A different certificate makes Android
+            // reject the install over an existing org.haonan.edlazer package.
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }
