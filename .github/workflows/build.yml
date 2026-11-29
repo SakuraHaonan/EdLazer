@@ -240,12 +240,25 @@ jobs:
         run: |
           set -euo pipefail
           expected=$(tr -d '[:space:]' < android/release-cert.sha256 | tr '[:upper:]' '[:lower:]')
-          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+          sdk=""
+          for candidate in "${ANDROID_SDK_ROOT:-}" "${ANDROID_HOME:-}" /usr/local/lib/android/sdk "$HOME/Android/Sdk"; do
+            if [ -n "$candidate" ] && [ -d "$candidate/build-tools" ]; then
+              sdk=$candidate
+              break
+            fi
+          done
+          test -n "$sdk"
           apksigner=$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -1)
           test -n "$apksigner"
           for apk in dist/EdLazer-Android-arm64-v8a.apk dist/EdLazer-Android-universal.apk; do
-            actual=$("$apksigner" verify --print-certs "$apk" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print tolower($2); exit}')
-            test "$actual" = "$expected"
+            # build-tools 37 prints "V2 Signer: certificate SHA-256 digest: <hex>".
+            # Older releases print "Signer #1 certificate SHA-256 digest: <hex>".
+            actual=$("$apksigner" verify --print-certs "$apk" | awk -F': ' '/certificate SHA-256 digest:/ && !/Source Stamp/ && !/public key/ {gsub(/:/, "", $NF); print tolower($NF); exit}')
+            if [ "$actual" != "$expected" ]; then
+              echo "$apk signed with $actual, expected $expected" >&2
+              "$apksigner" verify --print-certs "$apk" >&2
+              exit 1
+            fi
           done
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
