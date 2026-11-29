@@ -20,8 +20,8 @@ Analysis and tests run first. The platform jobs then upload the following
 | `EdLazer-macOS-x86_64` | ZIP with a native Intel App |
 | `EdLazer-Linux-x86_64` | x86_64 AppImage with GTK and libmpv |
 | `EdLazer-Linux-aarch64` | ARM64 AppImage with GTK and libmpv |
-| `EdLazer-Android-universal` | Universal release APK using the development signing configuration |
-| `EdLazer-Android-arm64-v8a` | arm64-v8a release APK using the development signing configuration |
+| `EdLazer-Android-universal` | Universal release APK signed with the fixed release key |
+| `EdLazer-Android-arm64-v8a` | arm64-v8a release APK signed with the fixed release key |
 | `EdLazer-iOS-aarch64` | Unsigned device IPA containing `Payload/Runner.app` |
 
 All artifact names follow `EdLazer-<OS>-<Arch>`. `universal` denotes a multi-architecture
@@ -62,7 +62,9 @@ themselves. See [updates.md](updates.md).
   3.47.0 tag and verifies its commit, since the official archive only provides an
   x64 Linux SDK. It does not cross-compile or use a third-party SDK.
 - Android uses `ubuntu-24.04` with Java 21 and produces both an arm64-v8a
-  APK and a universal APK.
+  APK and a universal APK. Release builds sign with `android/app/edlazer-release.jks`.
+  The job rejects an APK whose certificate does not match `android/release-cert.sha256`,
+  so a clean runner cannot mint a new debug key and break in-place upgrades.
 - iOS uses `macos-15`. The IPA build disables code signing and packs
   `Payload/Runner.app`. It is not a signed or App Store package.
 

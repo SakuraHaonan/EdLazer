@@ -106,8 +106,8 @@ flutter run
 | `EdLazer-macOS-x86_64.zip` | Intel App，使用原生 Intel runner 构建 |
 | `EdLazer-Linux-x86_64.AppImage` | Linux x86_64，包含 GTK 与 libmpv |
 | `EdLazer-Linux-aarch64.AppImage` | Linux ARM64，使用原生 ARM runner 构建 |
-| `EdLazer-Android-universal.apk` | 通用 APK，使用当前开发签名 |
-| `EdLazer-Android-arm64-v8a.apk` | 仅 arm64-v8a 的 APK，使用当前开发签名 |
+| `EdLazer-Android-universal.apk` | 通用 APK，使用固定发布签名，后续版本可直接覆盖安装 |
+| `EdLazer-Android-arm64-v8a.apk` | 仅 arm64-v8a 的 APK，使用同一把发布签名 |
 | `EdLazer-iOS-aarch64.ipa` | 未签名的 iOS 真机 IPA |
 
 构建完成后，在对应运行页面的 **Artifacts** 中下载，需登录 GitHub，保留 30 天。

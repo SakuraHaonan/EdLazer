@@ -109,8 +109,8 @@ The app does not check for updates and does not send installs to another reposit
 | `EdLazer-macOS-x86_64.zip` | Intel App built on a native Intel runner |
 | `EdLazer-Linux-x86_64.AppImage` | Linux x86_64, including GTK and libmpv |
 | `EdLazer-Linux-aarch64.AppImage` | Linux ARM64 built on a native ARM runner |
-| `EdLazer-Android-universal.apk` | Universal APK using the current development signing configuration |
-| `EdLazer-Android-arm64-v8a.apk` | arm64-v8a APK using the current development signing configuration |
+| `EdLazer-Android-universal.apk` | Universal APK signed with the fixed release key so later versions upgrade in place |
+| `EdLazer-Android-arm64-v8a.apk` | arm64-v8a APK signed with the same release key |
 | `EdLazer-iOS-aarch64.ipa` | Unsigned iOS device IPA |
 
 Download from a completed run's **Artifacts** section while signed in to GitHub;
