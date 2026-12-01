@@ -247,7 +247,18 @@ void main() {
       await finger.moveBy(const Offset(150, 0));
       await tester.pump();
       expect(find.byKey(LiquidGlassPanel.fingerBubbleKey), findsOneWidget);
-      await _capture(tester, 'app-bubble-phone-$tone');
+      final Size musicLens = tester.getSize(
+        find.byKey(LiquidGlassPanel.fingerBubbleKey),
+      );
+      expect(musicLens.height, LiquidGlassMetrics.selectedLoupeHeight);
+      expect(
+        musicLens.width,
+        closeTo(LiquidGlassMetrics.selectedLoupeWidth(bar.width), 0.5),
+      );
+      for (var frame = 0; frame < 8; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await _capture(tester, 'follow-loupe-music-$tone');
       await finger.up();
       await tester.pump();
       final TestGesture navFinger = await tester.startGesture(
@@ -258,7 +269,18 @@ void main() {
       await tester.pump();
       expect(find.byKey(LiquidGlassNavBar.dragLensKey), findsOneWidget);
       expect(find.byKey(LiquidGlassPanel.fingerBubbleKey), findsNothing);
-      await _capture(tester, 'app-nav-lens-phone-$tone');
+      final Size navLens = tester.getSize(
+        find.byKey(LiquidGlassNavBar.dragLensKey),
+      );
+      expect(navLens.height, LiquidGlassMetrics.selectedLoupeHeight);
+      expect(
+        navLens.width,
+        closeTo(LiquidGlassMetrics.selectedLoupeWidth(nav.width), 0.5),
+      );
+      for (var frame = 0; frame < 8; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await _capture(tester, 'follow-loupe-nav-$tone');
       await navFinger.up();
       await tester.pump();
       expect(find.byKey(LiquidGlassNavBar.dragLensKey), findsNothing);

@@ -37,6 +37,21 @@ abstract final class LiquidGlassMetrics {
   /// Height of the tab row.
   static const double navHeight = 56;
 
+  /// The selected-tab loupe that used to sit in the nav, measured at c9ef18f.
+  ///
+  /// It filled one tab inside 6 pt of horizontal padding and 4 pt of
+  /// vertical padding, with a 22 pt superellipse corner. The finger lens
+  /// uses this box and does not pick a new size.
+  static const double selectedLoupePaddingH = 6;
+  static const double selectedLoupePaddingV = 4;
+  static const double selectedLoupeRadius = 22;
+  static const int selectedLoupeTabs = 5;
+  static const double selectedLoupeHeight =
+      navHeight - selectedLoupePaddingV * 2;
+
+  static double selectedLoupeWidth(double capsuleWidth) =>
+      (capsuleWidth - selectedLoupePaddingH * 2) / selectedLoupeTabs;
+
   /// Breathing room between the last scrolled row and the top capsule.
   static const double contentGap = 12;
 
@@ -216,7 +231,6 @@ class _LiquidFingerBubble extends StatefulWidget {
 }
 
 class _LiquidFingerBubbleState extends State<_LiquidFingerBubble> {
-  static const double _diameter = 52;
   static const double _slop = 8;
 
   int? _pointer;
@@ -277,25 +291,29 @@ class _LiquidFingerBubbleState extends State<_LiquidFingerBubble> {
   }
 
   Widget _placedBubble(Size size) {
-    final double left = (_finger.dx - _diameter / 2).clamp(
+    final double width = LiquidGlassMetrics.selectedLoupeWidth(size.width);
+    final double height = LiquidGlassMetrics.selectedLoupeHeight;
+    final double left = (_finger.dx - width / 2).clamp(
       0.0,
-      math.max(0.0, size.width - _diameter),
+      math.max(0.0, size.width - width),
     );
-    final double top = (_finger.dy - _diameter / 2).clamp(
+    final double top = (_finger.dy - height / 2).clamp(
       0.0,
-      math.max(0.0, size.height - _diameter),
+      math.max(0.0, size.height - height),
     );
     return Positioned(
       key: LiquidGlassPanel.fingerBubbleKey,
       left: left,
       top: top,
-      width: _diameter,
-      height: _diameter,
+      width: width,
+      height: height,
       child: const IgnorePointer(
         child: LiquidGlass.withOwnLayer(
           settings: _lensSettings,
           appearance: LiquidGlassAppearance.ios27Clear(),
-          shape: LiquidOval(),
+          shape: LiquidRoundedSuperellipse(
+            borderRadius: LiquidGlassMetrics.selectedLoupeRadius,
+          ),
           child: SizedBox.expand(),
         ),
       ),
@@ -657,7 +675,12 @@ class _LiquidGlassNavBarState extends State<LiquidGlassNavBar> {
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
             _size = Size(constraints.maxWidth, constraints.maxHeight);
+            // Same box as the old selected loupe: one padded tab, 48 pt tall.
             final double slot = count == 0 ? 0 : constraints.maxWidth / count;
+            final double lensHeight = math.min(
+              constraints.maxHeight,
+              LiquidGlassMetrics.selectedLoupeHeight,
+            );
             final double left = (_fingerX - slot / 2).clamp(
               0.0,
               math.max(0.0, constraints.maxWidth - slot),
@@ -679,14 +702,17 @@ class _LiquidGlassNavBarState extends State<LiquidGlassNavBar> {
                     Positioned(
                       key: LiquidGlassNavBar.dragLensKey,
                       left: left,
-                      top: 0,
-                      bottom: 0,
+                      top: (constraints.maxHeight - lensHeight) / 2,
+                      height: lensHeight,
                       width: slot,
                       child: const IgnorePointer(
                         child: LiquidGlass.withOwnLayer(
                           settings: _lensSettings,
                           appearance: LiquidGlassAppearance.ios27Clear(),
-                          shape: LiquidRoundedSuperellipse(borderRadius: 22),
+                          shape: LiquidRoundedSuperellipse(
+                            borderRadius:
+                                LiquidGlassMetrics.selectedLoupeRadius,
+                          ),
                           child: SizedBox.expand(),
                         ),
                       ),

@@ -124,7 +124,16 @@ void main() {
           matching: find.byType(LiquidGlass),
         ),
       );
-      expect(lens.shape, isA<LiquidOval>());
+      expect(lens.shape, isA<LiquidRoundedSuperellipse>());
+      expect(
+        (lens.shape as LiquidRoundedSuperellipse).borderRadius,
+        LiquidGlassMetrics.selectedLoupeRadius,
+      );
+      final Size bubble = tester.getSize(
+        find.byKey(LiquidGlassPanel.fingerBubbleKey),
+      );
+      expect(bubble.width, closeTo((320 - 12) / 5, 0.01));
+      expect(bubble.height, LiquidGlassMetrics.selectedLoupeHeight);
 
       await finger.moveBy(const Offset(80, 0));
       await tester.pump();
