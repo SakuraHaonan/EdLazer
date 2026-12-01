@@ -144,10 +144,10 @@ class LiquidGlassChrome extends StatelessWidget {
 
 /// One floating liquid-glass capsule.
 ///
-/// Delegates the optics to [LiquidGlass.withOwnLayer]. Where Impeller and
-/// Flutter GPU are on, the rim refracts the backdrop. Otherwise the package
-/// paints its own [FakeGlass] fallback, which keeps the silhouette and drops
-/// the bend.
+/// Delegates the optics to [LiquidGlass.withOwnLayer]. Impeller and Flutter
+/// GPU are enabled on every native embedder, including Windows and Linux
+/// release builds, so the rim refracts the backdrop. The package still
+/// paints [FakeGlass] if that GPU path is unavailable.
 ///
 /// Fine-pointer hover paints a Kyant-style interactive highlight on the glass
 /// ([_LiquidGlassPointerGlow]): a soft radial Plus glow that springs after

@@ -24,32 +24,33 @@ is a second, smaller layer using the example tab bar's loupe settings
 slides on EdLazer's critically damped curve. The example's bouncy spring
 is not used.
 
-Full refraction needs Impeller and the preview Flutter GPU API. The
-package's own requirements (1.0.0-dev.2) test that path on iOS, Android and
-macOS. The engine enables Flutter GPU from `FLTEnableFlutterGPU` (iOS and
-macOS Info.plist) or `io.flutter.embedding.android.EnableFlutterGPU`
-(AndroidManifest). Those three switches are set. The unsigned iOS IPA is
-built with the same Info.plist switch.
+Full refraction needs Impeller and the preview Flutter GPU API. Impeller is
+the default renderer on every native platform in Flutter 3.47. Flutter GPU
+is a separate switch. The package paints `FakeGlass` wherever that switch
+is off: frost, tint and a rim, with no backdrop bend.
 
-Flutter 3.47 turns Impeller on by default for Linux and Windows, but the
-embedder APIs that ship with that SDK (`fl_dart_project_set_enable_impeller`,
-`DartProject::set_impeller_switch`) have no Flutter GPU switch. A release
-AppImage or Windows zip therefore cannot turn the 1.0 renderer on.
-`flutter test` and `flutter run` can pass `--enable-flutter-gpu`; that flag
-is not baked into those two binaries. Where Flutter GPU is off, this package
-paints `FakeGlass`. That path keeps frost, tint and the rim, and it does
-not refract. It is not the same effect.
+Flutter 3.47.0 could turn Flutter GPU on for iOS, Android and macOS
+(`FLTEnableFlutterGPU`, `io.flutter.embedding.android.EnableFlutterGPU`),
+and those three are set. Its Windows and Linux embedders only exposed
+`set_impeller_switch` / `fl_dart_project_set_enable_impeller`. Release
+builds on those desktops ignore `--enable-flutter-gpu`, so a 3.47.0
+AppImage or Windows zip stayed on `FakeGlass`.
 
-Checked alternatives, none of which add genuine backdrop refraction to the
-Windows and Linux binaries:
+Flutter 3.47.9 adds the missing project setting
+(`fl_dart_project_set_enable_flutter_gpu` on Linux,
+`DartProject::set_enable_flutter_gpu` on Windows). EdLazer calls both, so
+the release AppImage and the Windows zip use the same refractive renderer
+as Android, iOS and macOS. `flutter test` passes `--enable-impeller` and
+`--enable-flutter-gpu` (the tester otherwise stays on software rendering)
+and fails if a glass surface is still `FakeGlass`.
 
-- `liquid_glass_renderer` 0.2.x was replaced by this 1.0 rewrite. The
-  current maintained line is the Flutter GPU one.
-- `liquid_glass_widgets` (MIT) documents Windows and Linux as the
-  lightweight `GlassQuality.standard` shader. Its own docs say that shader
-  does not refract arbitrary content behind the glass the way
-  `GlassQuality.premium` does, and the adaptive default caps those two
-  desktops to standard.
+Other maintained packages were checked and not used for this path:
+
+- `liquid_glass_renderer` 0.2.x is the old shader line. 1.0 replaced it
+  and is the version fitted to iOS 27 glass.
+- `liquid_glass_widgets` (MIT) documents Windows and Linux as
+  `GlassQuality.standard`, which its own docs say does not refract the
+  content behind the glass.
 
 High contrast uses the regular preset at full tint so the labels stay
 readable.

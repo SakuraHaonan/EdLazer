@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/SakuraHaonan/EdLazer/actions/workflows/build.yml"><img alt="build" src="https://img.shields.io/badge/build-GitHub%20Actions-6C8EBF"></a>
-  <img alt="Flutter" src="https://img.shields.io/badge/Flutter-3.47.0-54C5F8?logo=flutter&logoColor=white">
+  <img alt="Flutter" src="https://img.shields.io/badge/Flutter-3.47.9-54C5F8?logo=flutter&logoColor=white">
   <img alt="version" src="https://img.shields.io/badge/nextgen-v2.0.0-8E7CC3">
   <img alt="platforms" src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android-7FB6A4">
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-4C9A7A"></a>
@@ -84,7 +84,7 @@ What you have played is kept quietly: up to 1 GiB of audio, 256 MiB of artwork a
 
 ## Build it yourself
 
-Use **Flutter 3.47.0 stable**.
+Use **Flutter 3.47.9 stable**.
 
 ```sh
 flutter pub get

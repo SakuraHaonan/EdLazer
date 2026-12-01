@@ -361,15 +361,11 @@ void main() {
       for (var frame = 0; frame < 40; frame++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
-      if (find.byType(FakeGlass).evaluate().isNotEmpty) {
-        if (state.playing) state.togglePlay();
-        await tester.pump();
-        markTestSkipped(
-          'Flutter GPU is off, so liquid_glass_renderer paints FakeGlass',
-        );
-        return;
-      }
-      expect(find.byType(FakeGlass), findsNothing);
+      expect(
+        find.byType(FakeGlass),
+        findsNothing,
+        reason: 'Flutter GPU is on. FakeGlass keeps frost and drops the refraction.',
+      );
       expect(find.byType(LiquidGlassPanel), findsNWidgets(2));
       final Rect music = tester.getRect(find.byType(LegacyPlayerBar));
       final Rect nav = tester.getRect(find.byType(LiquidGlassNavBar));

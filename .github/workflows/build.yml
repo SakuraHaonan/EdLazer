@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FLUTTER_VERSION: '3.47.0'
-  FLUTTER_REVISION: '4cf24164269a5ebf0c16a028a00727d0e77bbb05'
+  FLUTTER_VERSION: '3.47.9'
+  FLUTTER_REVISION: 'c197ca5199e9ee5661e865596c9c07294dfab51c'
   # Tag builds stamp the release version About displays. Branch builds stamp
   # the branch name, which BuildInfo rejects in favour of its pubspec fallback.
   # The binary does not compare this value with a release feed.
@@ -39,7 +39,7 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze --no-pub
-      - run: flutter test --no-pub --reporter expanded
+      - run: flutter test --no-pub --reporter expanded --enable-impeller --enable-flutter-gpu
 
   windows:
     name: Windows EXE (x86_64)
