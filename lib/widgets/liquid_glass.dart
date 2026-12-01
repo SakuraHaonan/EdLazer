@@ -164,6 +164,7 @@ class LiquidGlassPanel extends StatelessWidget {
     this.borderRadius = const BorderRadius.all(
       Radius.circular(LiquidGlassMetrics.radius),
     ),
+    this.fingerBubble = true,
   });
 
   /// The refractive bubble shown under an active finger drag.
@@ -171,6 +172,13 @@ class LiquidGlassPanel extends StatelessWidget {
 
   final Widget child;
   final BorderRadius borderRadius;
+
+  /// A touch drag grows a refractive bubble on this capsule.
+  ///
+  /// The phone tab bar turns this off. Its one loupe is the selection
+  /// indicator from the renderer's tab bar: it appears while the finger is
+  /// down and is gone at rest.
+  final bool fingerBubble;
 
   @override
   Widget build(BuildContext context) {
@@ -183,7 +191,9 @@ class LiquidGlassPanel extends StatelessWidget {
       appearance: liquidGlassAppearance(context),
       shape: LiquidRoundedSuperellipse(borderRadius: radius),
       shadows: _glassShadows,
-      child: _LiquidGlassPointerGlow(child: _LiquidFingerBubble(child: child)),
+      child: _LiquidGlassPointerGlow(
+        child: fingerBubble ? _LiquidFingerBubble(child: child) : child,
+      ),
     );
   }
 }
@@ -568,10 +578,12 @@ class LiquidGlassDestination {
 
 /// The phone tab row inside a [LiquidGlassPanel].
 ///
-/// The selected tab is a clear loupe ([_lensSettings]) on its own glass
-/// layer, so it refracts the capsule under it. It glides on the critically
-/// damped chrome curve. Icons cross-fade. Nothing overshoots.
-class LiquidGlassNavBar extends StatelessWidget {
+/// Resting selection is the accent on the icon and label. There is no
+/// leftover lens. Holding and sliding grows one clear loupe, the same
+/// settings as `LoupeTabBar` in `liquid_glass_renderer`, and that loupe
+/// follows the finger. Releasing selects the tab underneath and the loupe
+/// leaves. Icons cross-fade. Nothing overshoots.
+class LiquidGlassNavBar extends StatefulWidget {
   const LiquidGlassNavBar({
     super.key,
     required this.selectedIndex,
@@ -579,7 +591,8 @@ class LiquidGlassNavBar extends StatelessWidget {
     required this.onDestinationSelected,
   });
 
-  static const Key selectionKey = ValueKey<String>('liquid-glass-selection');
+  /// The loupe shown only while a finger is dragging across the bar.
+  static const Key dragLensKey = ValueKey<String>('liquid-nav-drag-lens');
 
   final int selectedIndex;
   final List<LiquidGlassDestination> destinations;
@@ -588,9 +601,46 @@ class LiquidGlassNavBar extends StatelessWidget {
   static const Duration _slide = Duration(milliseconds: 200);
 
   @override
+  State<LiquidGlassNavBar> createState() => _LiquidGlassNavBarState();
+}
+
+class _LiquidGlassNavBarState extends State<LiquidGlassNavBar> {
+  bool _dragging = false;
+  double _fingerX = 0;
+  Size _size = Size.zero;
+
+  int _tabAt(Offset local) {
+    final int count = widget.destinations.length;
+    if (_size.width <= 0 || count == 0) return widget.selectedIndex;
+    final double slot = _size.width / count;
+    return (local.dx / slot).floor().clamp(0, count - 1);
+  }
+
+  void _track(Offset local) {
+    setState(() {
+      _dragging = true;
+      _fingerX = local.dx;
+    });
+  }
+
+  void _release(Offset local) {
+    final int tab = _tabAt(local);
+    setState(() => _dragging = false);
+    widget.onDestinationSelected(tab);
+  }
+
+  void _cancel() {
+    if (!_dragging) return;
+    setState(() => _dragging = false);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final AppleSemanticColors apple = AppleSemanticColors.of(context);
-    final Duration duration = EdMotion.durationOf(context, _slide);
+    final Duration duration = EdMotion.durationOf(
+      context,
+      LiquidGlassNavBar._slide,
+    );
     final TextStyle base =
         (Theme.of(context).textTheme.labelSmall ?? const TextStyle()).copyWith(
           fontSize: 10.5,
@@ -598,51 +648,66 @@ class LiquidGlassNavBar extends StatelessWidget {
           fontWeight: FontWeight.w400,
           letterSpacing: 0,
         );
+    final int count = widget.destinations.length;
+    final int index = widget.selectedIndex.clamp(0, count - 1);
     return SizedBox(
       height: LiquidGlassMetrics.navHeight,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
-            final int count = destinations.length;
-            final double itemWidth = constraints.maxWidth / count;
-            final int index = selectedIndex.clamp(0, count - 1);
-            return Stack(
-              children: <Widget>[
-                AnimatedPositioned(
-                  duration: duration,
-                  curve: EdMotion.curve,
-                  left: itemWidth * index,
-                  top: 0,
-                  bottom: 0,
-                  width: itemWidth,
-                  child: IgnorePointer(
-                    child: LiquidGlass.withOwnLayer(
-                      key: selectionKey,
-                      settings: liquidGlassSettings(context, lens: true),
-                      appearance: const LiquidGlassAppearance.ios27Clear(),
-                      shape: const LiquidRoundedSuperellipse(borderRadius: 22),
-                      child: const SizedBox.expand(),
-                    ),
-                  ),
-                ),
-                Row(
-                  children: <Widget>[
-                    for (int i = 0; i < count; i++)
-                      Expanded(
-                        child: _NavItem(
-                          destination: destinations[i],
-                          selected: i == index,
-                          duration: duration,
-                          selectedColor: apple.accent,
-                          color: apple.label.withValues(alpha: .86),
-                          style: base,
-                          onTap: () => onDestinationSelected(i),
+            _size = Size(constraints.maxWidth, constraints.maxHeight);
+            final double slot = count == 0 ? 0 : constraints.maxWidth / count;
+            final double left = (_fingerX - slot / 2).clamp(
+              0.0,
+              math.max(0.0, constraints.maxWidth - slot),
+            );
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (TapUpDetails details) =>
+                  _release(details.localPosition),
+              onHorizontalDragDown: (DragDownDetails details) =>
+                  _track(details.localPosition),
+              onHorizontalDragUpdate: (DragUpdateDetails details) =>
+                  _track(details.localPosition),
+              onHorizontalDragEnd: (DragEndDetails details) =>
+                  _release(Offset(_fingerX, 0)),
+              onHorizontalDragCancel: _cancel,
+              child: Stack(
+                children: <Widget>[
+                  if (_dragging && slot > 0)
+                    Positioned(
+                      key: LiquidGlassNavBar.dragLensKey,
+                      left: left,
+                      top: 0,
+                      bottom: 0,
+                      width: slot,
+                      child: const IgnorePointer(
+                        child: LiquidGlass.withOwnLayer(
+                          settings: _lensSettings,
+                          appearance: LiquidGlassAppearance.ios27Clear(),
+                          shape: LiquidRoundedSuperellipse(borderRadius: 22),
+                          child: SizedBox.expand(),
                         ),
                       ),
-                  ],
-                ),
-              ],
+                    ),
+                  Row(
+                    children: <Widget>[
+                      for (int i = 0; i < count; i++)
+                        Expanded(
+                          child: _NavItem(
+                            destination: widget.destinations[i],
+                            selected: i == index,
+                            duration: duration,
+                            selectedColor: apple.accent,
+                            color: apple.label.withValues(alpha: .86),
+                            style: base,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
             );
           },
         ),
@@ -659,7 +724,6 @@ class _NavItem extends StatelessWidget {
     required this.selectedColor,
     required this.color,
     required this.style,
-    required this.onTap,
   });
 
   final LiquidGlassDestination destination;
@@ -668,7 +732,6 @@ class _NavItem extends StatelessWidget {
   final Color selectedColor;
   final Color color;
   final TextStyle style;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -678,41 +741,33 @@ class _NavItem extends StatelessWidget {
       selected: selected,
       label: destination.label,
       excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const StadiumBorder(),
-        splashFactory: NoSplash.splashFactory,
-        highlightColor: Colors.transparent,
-        hoverColor: color.withValues(alpha: .06),
-        focusColor: selectedColor.withValues(alpha: .14),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            AnimatedSwitcher(
-              duration: duration,
-              switchInCurve: Curves.easeOut,
-              switchOutCurve: Curves.easeIn,
-              child: Icon(
-                selected ? destination.selectedIcon : destination.icon,
-                key: ValueKey<bool>(selected),
-                size: 23,
-                color: tint,
-              ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          AnimatedSwitcher(
+            duration: duration,
+            switchInCurve: Curves.easeOut,
+            switchOutCurve: Curves.easeIn,
+            child: Icon(
+              selected ? destination.selectedIcon : destination.icon,
+              key: ValueKey<bool>(selected),
+              size: 23,
+              color: tint,
             ),
-            const SizedBox(height: 2),
-            AnimatedDefaultTextStyle(
-              duration: duration,
-              curve: Curves.easeOut,
-              style: style.copyWith(color: tint),
-              child: Text(
-                destination.label,
-                maxLines: 1,
-                overflow: TextOverflow.fade,
-                softWrap: false,
-              ),
+          ),
+          const SizedBox(height: 2),
+          AnimatedDefaultTextStyle(
+            duration: duration,
+            curve: Curves.easeOut,
+            style: style.copyWith(color: tint),
+            child: Text(
+              destination.label,
+              maxLines: 1,
+              overflow: TextOverflow.fade,
+              softWrap: false,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

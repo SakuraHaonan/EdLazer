@@ -225,6 +225,7 @@ void main() {
       expect(find.text('最近播放'), findsOneWidget);
       expect(find.text('为你推荐的新发行'), findsOneWidget);
       expect(find.byType(LiquidGlassNavBar), findsOneWidget);
+      expect(find.byKey(LiquidGlassNavBar.dragLensKey), findsNothing);
       expect(find.byType(LiquidGlassPanel), findsNWidgets(2));
       expect(
         find.byType(FakeGlass),
@@ -249,6 +250,18 @@ void main() {
       await _capture(tester, 'app-bubble-phone-$tone');
       await finger.up();
       await tester.pump();
+      final TestGesture navFinger = await tester.startGesture(
+        nav.centerLeft + const Offset(20, 0),
+        kind: PointerDeviceKind.touch,
+      );
+      await navFinger.moveBy(const Offset(140, 0));
+      await tester.pump();
+      expect(find.byKey(LiquidGlassNavBar.dragLensKey), findsOneWidget);
+      expect(find.byKey(LiquidGlassPanel.fingerBubbleKey), findsNothing);
+      await _capture(tester, 'app-nav-lens-phone-$tone');
+      await navFinger.up();
+      await tester.pump();
+      expect(find.byKey(LiquidGlassNavBar.dragLensKey), findsNothing);
       for (
         var step = 0;
         step < 8 && find.text('排行榜').evaluate().isEmpty;

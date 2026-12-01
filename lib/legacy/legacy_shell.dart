@@ -1017,6 +1017,7 @@ class _LegacyShellState extends State<LegacyShell>
                         container: true,
                         explicitChildNodes: true,
                         child: LiquidGlassPanel(
+                          fingerBubble: false,
                           child: LiquidGlassNavBar(
                             selectedIndex: _section.index,
                             onDestinationSelected: (int index) =>

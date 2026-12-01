@@ -231,9 +231,9 @@ void main() {
     );
 
     expect(
-      find.byKey(LiquidGlassNavBar.selectionKey),
-      findsOneWidget,
-      reason: 'the selected tab is its own refracting lens',
+      find.byKey(LiquidGlassNavBar.dragLensKey),
+      findsNothing,
+      reason: 'a selected tab has no leftover loupe until a finger drags',
     );
 
     expect(
@@ -364,7 +364,8 @@ void main() {
       expect(
         find.byType(FakeGlass),
         findsNothing,
-        reason: 'Flutter GPU is on. FakeGlass keeps frost and drops the refraction.',
+        reason:
+            'Flutter GPU is on. FakeGlass keeps frost and drops the refraction.',
       );
       expect(find.byType(LiquidGlassPanel), findsNWidgets(2));
       final Rect music = tester.getRect(find.byType(LegacyPlayerBar));
