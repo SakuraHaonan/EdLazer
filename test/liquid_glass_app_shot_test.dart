@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -237,6 +238,17 @@ void main() {
         lessThanOrEqualTo(nav.top - LiquidGlassMetrics.barGap + 0.5),
       );
       await _capture(tester, 'app-home-phone-$tone');
+      final Rect bar = tester.getRect(find.byType(LegacyPlayerBar));
+      final TestGesture finger = await tester.startGesture(
+        bar.centerLeft + const Offset(28, 0),
+        kind: PointerDeviceKind.touch,
+      );
+      await finger.moveBy(const Offset(150, 0));
+      await tester.pump();
+      expect(find.byKey(LiquidGlassPanel.fingerBubbleKey), findsOneWidget);
+      await _capture(tester, 'app-bubble-phone-$tone');
+      await finger.up();
+      await tester.pump();
       for (
         var step = 0;
         step < 8 && find.text('排行榜').evaluate().isEmpty;

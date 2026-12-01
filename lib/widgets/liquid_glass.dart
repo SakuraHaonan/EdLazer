@@ -153,6 +153,10 @@ class LiquidGlassChrome extends StatelessWidget {
 /// ([_LiquidGlassPointerGlow]): a soft radial Plus glow that springs after
 /// the cursor, matching `liquid_glass_renderer`'s [GlassGlow] look without
 /// requiring a press.
+///
+/// A finger press paints a separate refractive bubble
+/// ([_LiquidFingerBubble]). It is the loupe lens from the same package, not
+/// the Plus wash, and it follows the contact while the finger stays down.
 class LiquidGlassPanel extends StatelessWidget {
   const LiquidGlassPanel({
     super.key,
@@ -161,6 +165,9 @@ class LiquidGlassPanel extends StatelessWidget {
       Radius.circular(LiquidGlassMetrics.radius),
     ),
   });
+
+  /// The refractive bubble shown under an active finger drag.
+  static const Key fingerBubbleKey = ValueKey<String>('liquid-finger-bubble');
 
   final Widget child;
   final BorderRadius borderRadius;
@@ -176,7 +183,112 @@ class LiquidGlassPanel extends StatelessWidget {
       appearance: liquidGlassAppearance(context),
       shape: LiquidRoundedSuperellipse(borderRadius: radius),
       shadows: _glassShadows,
-      child: _LiquidGlassPointerGlow(child: child),
+      child: _LiquidGlassPointerGlow(child: _LiquidFingerBubble(child: child)),
+    );
+  }
+}
+
+/// A clear liquid-glass lens that tracks a finger across the capsule.
+///
+/// Adapted from the package example's loupe (`LiquidGlass.withOwnLayer` with
+/// [_lensSettings]) and from [GlassGlow]'s pointer listener. [GlassGlow]
+/// itself is a flat radial wash and only runs while a pointer is down, so
+/// the desktop hover glow stays separate. This bubble is touch and stylus
+/// only: it appears once the contact has slid, sits on its own glass layer,
+/// and leaves when the finger lifts.
+class _LiquidFingerBubble extends StatefulWidget {
+  const _LiquidFingerBubble({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_LiquidFingerBubble> createState() => _LiquidFingerBubbleState();
+}
+
+class _LiquidFingerBubbleState extends State<_LiquidFingerBubble> {
+  static const double _diameter = 52;
+  static const double _slop = 8;
+
+  int? _pointer;
+  Offset? _origin;
+  Offset _finger = Offset.zero;
+  bool _shown = false;
+
+  bool _isFinger(PointerDeviceKind kind) =>
+      kind == PointerDeviceKind.touch || kind == PointerDeviceKind.stylus;
+
+  void _down(PointerDownEvent event) {
+    if (!_isFinger(event.kind)) return;
+    _pointer = event.pointer;
+    _origin = event.localPosition;
+    _finger = event.localPosition;
+    _shown = false;
+  }
+
+  void _move(PointerMoveEvent event) {
+    if (event.pointer != _pointer || _origin == null) return;
+    _finger = event.localPosition;
+    if (!_shown && (event.localPosition - _origin!).distance >= _slop) {
+      _shown = true;
+    }
+    if (_shown && mounted) setState(() {});
+  }
+
+  void _up(PointerEvent event) {
+    if (event.pointer != _pointer) return;
+    _pointer = null;
+    _origin = null;
+    if (!_shown) return;
+    _shown = false;
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _down,
+      onPointerMove: _move,
+      onPointerUp: _up,
+      onPointerCancel: _up,
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final Widget bubble = _shown
+              ? _placedBubble(constraints.biggest)
+              : const SizedBox.shrink();
+          return Stack(
+            fit: StackFit.passthrough,
+            clipBehavior: Clip.none,
+            children: <Widget>[widget.child, bubble],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _placedBubble(Size size) {
+    final double left = (_finger.dx - _diameter / 2).clamp(
+      0.0,
+      math.max(0.0, size.width - _diameter),
+    );
+    final double top = (_finger.dy - _diameter / 2).clamp(
+      0.0,
+      math.max(0.0, size.height - _diameter),
+    );
+    return Positioned(
+      key: LiquidGlassPanel.fingerBubbleKey,
+      left: left,
+      top: top,
+      width: _diameter,
+      height: _diameter,
+      child: const IgnorePointer(
+        child: LiquidGlass.withOwnLayer(
+          settings: _lensSettings,
+          appearance: LiquidGlassAppearance.ios27Clear(),
+          shape: LiquidOval(),
+          child: SizedBox.expand(),
+        ),
+      ),
     );
   }
 }

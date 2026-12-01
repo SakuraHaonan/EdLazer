@@ -16,8 +16,12 @@ EdLazer does not reimplement the bevel. Each capsule is a
 **regular** preset (`LiquidGlassSettings.ios27Regular` and
 `LiquidGlassAppearance.ios27Regular` at slider position 0). That is the
 material the renderer matches to toolbars and tab bars: the backdrop stays
-visible, with a light frost, and the bevel refracts it. The selected tab
-is a second, smaller layer using the example tab bar's loupe settings
+visible, with a light frost, and the bevel refracts it. A finger that
+slides on either capsule grows another layer: the same loupe settings in a
+circle, placed under the contact and moved with it until the finger lifts.
+That bubble is separate from the desktop hover glow, which is the package's
+Plus wash (`GlassGlow`) and does not refract. The selected tab
+is a smaller layer using the example tab bar's loupe settings
 (`refractionHeight: 15`, `refractionAmount: 10`, `dispersion: -0.3`,
 `backdropShrink: 0.14`, `frost: 0`), from
 `example/lib/bottom_bar/loupe_tab_bar.dart` in the same package. The loupe

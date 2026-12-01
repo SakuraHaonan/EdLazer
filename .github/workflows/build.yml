@@ -3,7 +3,7 @@ name: Build nextgen
 on:
   push:
     branches: [nextgen]
-    tags: ['v*']
+    tags: ['v*', 'edlazer-*']
   pull_request:
     branches: [nextgen]
   workflow_dispatch:
@@ -295,8 +295,8 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [check, windows, macos, linux, android, ios]
+    if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/edlazer-')
+    needs: [check, windows, macos, linux, android]
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     permissions:
@@ -315,9 +315,44 @@ jobs:
           set -euo pipefail
           mapfile -t assets < <(find release-assets -type f -print | sort)
           test "${#assets[@]}" -gt 0
-          release_args=(--verify-tag --title "$GITHUB_REF_NAME" --generate-notes)
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+          tag="$GITHUB_REF_NAME"
+          title="$tag"
+          notes_file="$RUNNER_TEMP/release-notes.md"
+          if [[ "$tag" == edlazer-* ]]; then
+            rest="${tag#edlazer-}"
+            short="${rest##*-}"
+            version="${rest%-"$short"}"
+            title="EdLazer ${version} (${short})"
+            {
+              echo "## ${title}"
+              echo
+              echo "手指按在玻璃音乐条或底部导航上滑动时，会有一颗透明的液态玻璃气泡跟着指尖走，边缘折射底下的界面。松手后气泡消失。桌面端鼠标悬停时的高光还在。"
+              echo
+              echo "Windows 和 Linux 的安装包使用 Flutter 3.47.9，并打开了 Flutter GPU。底栏是同一套折射。"
+              echo
+              echo "Android 包由构建机当场生成的调试证书签名。已经安装 2.0.1 或其他版本时，系统会拒绝覆盖安装，需要先卸载再装这一版。"
+              echo
+              echo "### 下载"
+              echo
+              for file in "${assets[@]}"; do
+                name="$(basename "$file")"
+                size="$(wc -c < "$file" | tr -d ' ')"
+                url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/${name}"
+                echo "- [${name}](${url})（${size} 字节）"
+                if [[ "$name" != *.sha256 ]]; then
+                  sum="$(sha256sum "$file" | awk '{print $1}')"
+                  echo "  - SHA-256: \`${sum}\`"
+                fi
+              done
+            } > "$notes_file"
+          fi
+          if [[ "$tag" == edlazer-* ]]; then
+            release_args=(--verify-tag --title "$title" --notes-file "$notes_file")
+          else
+            release_args=(--verify-tag --title "$tag" --generate-notes)
+          fi
+          if [[ "$tag" == *-* ]]; then
             release_args+=(--prerelease)
           fi
-          gh release create "$GITHUB_REF_NAME" "${assets[@]}" "${release_args[@]}" \
+          gh release create "$tag" "${assets[@]}" "${release_args[@]}" \
             -R "$GITHUB_REPOSITORY"

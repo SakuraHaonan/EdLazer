@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 
 void main() {
   testWidgets('liquid glass follows the pointer with a Plus glow, not a wash', (
@@ -77,6 +78,65 @@ void main() {
         ),
         findsNothing,
       );
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('a finger drag pulls a refractive bubble along the glass', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 320,
+                height: 84,
+                child: LiquidGlassPanel(
+                  child: SizedBox.expand(child: Text('bar')),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final Finder panel = find.byType(LiquidGlassPanel);
+      final Rect rect = tester.getRect(panel);
+      final TestGesture finger = await tester.startGesture(
+        rect.centerLeft + const Offset(36, 0),
+        kind: PointerDeviceKind.touch,
+      );
+      await tester.pump();
+      expect(find.byKey(LiquidGlassPanel.fingerBubbleKey), findsNothing);
+
+      await finger.moveBy(const Offset(140, 0));
+      await tester.pump();
+      final Positioned first = tester.widget<Positioned>(
+        find.byKey(LiquidGlassPanel.fingerBubbleKey),
+      );
+      final LiquidGlass lens = tester.widget<LiquidGlass>(
+        find.descendant(
+          of: find.byKey(LiquidGlassPanel.fingerBubbleKey),
+          matching: find.byType(LiquidGlass),
+        ),
+      );
+      expect(lens.shape, isA<LiquidOval>());
+
+      await finger.moveBy(const Offset(80, 0));
+      await tester.pump();
+      final Positioned later = tester.widget<Positioned>(
+        find.byKey(LiquidGlassPanel.fingerBubbleKey),
+      );
+      expect(later.left!, greaterThan(first.left! + 40));
+
+      await finger.up();
+      await tester.pump();
+      expect(find.byKey(LiquidGlassPanel.fingerBubbleKey), findsNothing);
+      expect(tester.takeException(), isNull);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
