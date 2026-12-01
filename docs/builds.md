@@ -3,7 +3,7 @@
 [Build nextgen](https://github.com/SakuraHaonan/EdLazer/actions/workflows/build.yml)
 runs for pushes and pull requests targeting `nextgen`, manual
 `workflow_dispatch` runs, and `v*` version tags. Flutter is pinned to
-**3.47.0 stable**. A successful run for a `v*` tag creates a GitHub Release
+**3.47.9 stable**. A successful run for a `v*` tag creates a GitHub Release
 on this fork with the platform binaries and SHA-256 files. A tag containing a
 hyphen, such as `v2.0.0-beta.1`, is published as a pre-release. Set the
 matching app version in `pubspec.yaml` before pushing the tag so the binaries
@@ -59,7 +59,7 @@ themselves. See [updates.md](updates.md).
   not acquiring a runner for this repository.
 - Linux uses native `ubuntu-22.04` / `ubuntu-22.04-arm` runners. Both AppImages have
   a glibc 2.35 baseline. The ARM runner bootstraps the SDK from the official Flutter
-  3.47.0 tag and verifies its commit, since the official archive only provides an
+  3.47.9 tag and verifies its commit, since the official archive only provides an
   x64 Linux SDK. It does not cross-compile or use a third-party SDK.
 - Android uses `ubuntu-24.04` with Java 21 and produces both an arm64-v8a
   APK and a universal APK.
